@@ -23,9 +23,77 @@ struct SubscriptionListView: View {
         }
     }
     
+    // How many subscriptions renew in the next 7 days
+    var renewingThisWeek: Int {
+        var count = 0
+        for subscription in subscriptions {
+            if subscription.daysUntilPayment >= 0 && subscription.daysUntilPayment <= 7 {
+                count += 1
+            }
+        }
+        return count
+    }
+    
+    // The small message under "Hey there!"
+    var greetingText: String {
+        if subscriptions.isEmpty {
+            return "Let's add your first subscription."
+        } else if renewingThisWeek == 0 {
+            return "You're all caught up!"
+        } else if renewingThisWeek == 1 {
+            return "1 renewal coming up this week."
+        } else {
+            return "\(renewingThisWeek) renewals coming up this week."
+        }
+    }
+    
+    // A round button for the header.
+    // isMain = true makes it purple (for +), false makes it dark (for the gear).
+    func headerButton(icon: String, label: String, isMain: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.headline)
+                .foregroundStyle(isMain ? .white : Theme.lavender)
+                .frame(width: 44, height: 44)
+                .background(isMain ? Theme.purple : Theme.card)
+                .clipShape(Circle())
+        }
+        .buttonStyle(.plain)            // so each button works on its own inside the list
+        .accessibilityLabel(label)      // what VoiceOver reads out
+    }
+    
+    
     var body: some View {
         NavigationStack {
             List {
+                
+                // Custom header: mascot, greeting, and our own round buttons
+                Section {
+                    HStack {
+                        headerButton(icon: "gearshape", label: "Settings", isMain: false) {
+                            showSettings = true
+                        }
+                        
+                        Spacer()
+                        
+                        // The app name in the middle: "renew" in white, "." in purple
+                        HStack(spacing: 0) {
+                            Text("renew")
+                            Text(".")
+                                .foregroundStyle(Theme.purple)
+                        }
+                        .font(.system(.title2, design: .rounded).bold())
+                        
+                        Spacer()
+                        
+                        headerButton(icon: "plus", label: "Add subscription", isMain: true) {
+                            showAddForm = true
+                        }
+                    }
+                }
+                .listRowBackground(Color.clear)   // no card behind the header
+                
+                
                 // The big purple spending card. Tap it to see all subscriptions.
                 Section {
                     NavigationLink {
@@ -43,6 +111,8 @@ struct SubscriptionListView: View {
                                 .foregroundStyle(.white.opacity(0.8))
                             
                             // Hint so people know the card can be tapped
+                            // Bottom row: the mascot in the corner + the "tap" hint
+                            // Hint so people know the card can be tapped
                             if !subscriptions.isEmpty {
                                 Text("Tap to see all \(subscriptions.count) subscriptions")
                                     .font(.caption.bold())
@@ -51,11 +121,23 @@ struct SubscriptionListView: View {
                             }
                         }
                         .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)   // stretch to the card's right edge
+                        
                     }
                 }
                 .listRowBackground(
+                    // The purple gradient, with the mascot peeking in from the right edge
                     LinearGradient(colors: [Theme.purple, Theme.lavender],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
+                        .overlay(alignment: .bottomTrailing) {
+                            Image("RenewMascot")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 250, height: 250)
+                                .scaleEffect(x: -1, y: 1)   // mirror it (flip left to right)
+                                .offset(x: 70, y: 70)       // push it past the edge so only part shows
+                        }
+                        .clipped()   // cut off the part that sticks out of the card
                 )
                 
                 // What will be charged in the next 7 days
@@ -80,27 +162,9 @@ struct SubscriptionListView: View {
             }
             .scrollContentBackground(.hidden)   // hide the default gray list background
             .background(Theme.background)       // use our dark color instead
-            .navigationTitle("Renew")
-            .toolbar {
-                // Gear button on the left: opens Settings
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        showSettings = true
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .tint(Theme.purple)
-                }
-                // Plus button on the right: adds a subscription
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showAddForm = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                    .tint(Theme.purple)
-                }
-            }
+            .listSectionSpacing(12)              // smaller gaps between the cards
+            .contentMargins(.top, 4, for: .scrollContent)   // less empty space at the top
+            .scrollEdgeEffectHidden(true, for: .top)   // removes the line at the very top
             .sheet(isPresented: $showAddForm) {
                 NavigationStack {
                     AddSubscriptionView()
@@ -134,22 +198,47 @@ struct SubscriptionRow: View {
     let subscription: Subscription
     
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
+            // Category icon in a small purple square
+            Image(systemName: CategoryChips.icon(for: subscription.category))
+                .font(.headline)
+                .foregroundStyle(Theme.lavender)
+                .frame(width: 40, height: 40)
+                .background(Theme.purple.opacity(0.25))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            
             VStack(alignment: .leading, spacing: 4) {
                 Text(subscription.name)
                     .font(.headline)
-                Text("\(subscription.category) · \(dueText)")
+                Text(dueText)
                     .font(.caption)
-                    .foregroundStyle(subscription.isFreeTrial ? Theme.warning : Theme.textSecondary)
+                    .foregroundStyle(dueColor)
             }
+            
             Spacer()
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(subscription.price, format: .currency(code: "USD"))
-                Text(subscription.cycle.rawValue)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            
+            // Price with a short billing label, like "$2.49/mo"
+            Text("\(subscription.price.formatted(.currency(code: "USD")))\(shortCycle)")
+                .font(.subheadline.bold())
         }
+        .padding(.vertical, 4)
+    }
+    
+    // "/wk", "/mo" or "/yr"
+    var shortCycle: String {
+        switch subscription.cycle {
+        case .weekly: return "/wk"
+        case .monthly: return "/mo"
+        case .yearly: return "/yr"
+        }
+    }
+    
+    // Orange when it's a trial or renews within 3 days, gray otherwise
+    var dueColor: Color {
+        if subscription.isFreeTrial || subscription.daysUntilPayment <= 3 {
+            return Theme.warning
+        }
+        return Theme.textSecondary
     }
     
     var dueText: String {
@@ -163,7 +252,6 @@ struct SubscriptionRow: View {
             return "\(label) tomorrow"
         } else {
             return "\(label) in \(days) days"
-            
         }
     }
 }

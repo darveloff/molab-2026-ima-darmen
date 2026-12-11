@@ -22,34 +22,55 @@ struct AddSubscriptionView: View{
     @Query private var existingSubscriptions: [Subscription]   // everything already saved
     @State private var showDuplicateAlert = false
     
+    // True if the name is empty or only spaces
+    var nameIsEmpty: Bool {
+        name.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+    
     var body: some View {
         Form {
-            // Screenshot scanning
+            // Header: the mascot says hi
             Section {
-                PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                    Label("Fill from screenshot", systemImage: "text.viewfinder")
-                }
-                
-                if isScanning {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text("Reading your screenshot...")
+                HStack(spacing: 12) {
+                    MascotView(size: 64)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Let's add a subscription")
+                            .font(.title3.bold())
+                        Text("Type it in, or let me read a screenshot.")
+                            .font(.subheadline)
                             .foregroundStyle(Theme.textSecondary)
                     }
                 }
+            }
+            .listRowBackground(Color.clear)   // no card behind the header
+            
+            // Big purple "scan a screenshot" card
+            Section {
+                PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                    scanCard
+                }
+                .buttonStyle(.plain)
                 
+                // What the scanner found (or why it failed)
                 if let scanMessage {
                     Text(scanMessage)
                         .font(.footnote)
                         .foregroundStyle(Theme.textSecondary)
                 }
             }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())      // let the card fill the whole width
             
-            // Basic info
-            Section("Details") {
-                TextField("Name, e.g. Spotify", text: $name)
-                TextField("Price in $", value: $price, format: .number)
-                    .keyboardType(.decimalPad)
+            // Price, shown big like on the home screen
+            Section("Price") {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("$")
+                        .font(.title.bold())
+                        .foregroundStyle(Theme.textSecondary)
+                    TextField("0.00", value: $price, format: .number)
+                        .font(.system(size: 40, weight: .bold))
+                        .keyboardType(.decimalPad)
+                }
                 
                 // Hint shown until a real price is typed
                 if (price ?? 0) <= 0 {
@@ -57,21 +78,46 @@ struct AddSubscriptionView: View{
                         .font(.caption)
                         .foregroundStyle(Theme.warning)
                 }
+            }
+            .listRowBackground(Theme.card)
+            
+            // Name
+            Section("Name") {
+                TextField("e.g. Spotify", text: $name)
+                    .font(.headline)
                 
-                // Pick how often you pay
+                // Hint shown until a real name is typed
+                if nameIsEmpty {
+                    Text("Enter a name to save")
+                        .font(.caption)
+                        .foregroundStyle(Theme.warning)
+                }
+            }
+            .listRowBackground(Theme.card)
+            
+            // How often you pay: three buttons side by side
+            Section("How often") {
                 Picker("Billing", selection: $cycle) {
                     ForEach(BillingCycle.allCases, id: \.self) { option in
                         Text(option.rawValue)
                     }
                 }
-                
-                // NEW: pick a category from the list in Subscription.swift
-                Picker("Category", selection: $category) {
-                    ForEach(Subscription.categories, id: \.self) { option in
-                        Text(option)
+                .pickerStyle(.segmented)
+            }
+            .listRowBackground(Theme.card)
+            
+            // Category: a row of round buttons ("chips") you can scroll sideways
+            Section("Category") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Subscription.categories, id: \.self) { option in
+                            categoryChip(option)
+                        }
                     }
+                    .padding(.vertical, 4)
                 }
             }
+            .listRowBackground(Theme.card)
             
             // Dates
             Section("Payment") {
@@ -80,8 +126,12 @@ struct AddSubscriptionView: View{
                            selection: $nextPaymentDate,
                            displayedComponents: .date)
             }
+            .listRowBackground(Theme.card)
         }
+        .scrollContentBackground(.hidden)   // hide the default gray background
+        .background(Theme.background)       // use our dark color
         .tint(Theme.purple)
+        .sensoryFeedback(.selection, trigger: category)   // small vibration when you pick a category
         // When you pick a photo, start scanning it
         .onChange(of: selectedPhoto) { oldValue, newValue in
             if let newValue {
@@ -99,8 +149,8 @@ struct AddSubscriptionView: View{
         } message: {
             Text("Do you want to add it again?")
         }
-        
         .navigationTitle("New Subscription")
+        .navigationBarTitleDisplayMode(.inline)   // small title, the mascot header is the big one
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") {
@@ -109,8 +159,76 @@ struct AddSubscriptionView: View{
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save", action: saveTapped)
-                    .disabled(name.isEmpty || (price ?? 0) <= 0)   // need a name AND a price above 0
+                    .disabled(nameIsEmpty || (price ?? 0) <= 0)   // need a name AND a price above 0
             }
+        }
+    }
+    
+    // The purple card inside the "Fill from screenshot" button
+    var scanCard: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "text.viewfinder")
+                .font(.title2)
+                .foregroundStyle(.white)
+                .frame(width: 48, height: 48)
+                .background(.white.opacity(0.2))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Fill from screenshot")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                Text(isScanning ? "Reading your screenshot..." : "I'll find the name, price and date")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+            
+            Spacer()
+            
+            // Spinner while scanning, arrow otherwise
+            if isScanning {
+                ProgressView()
+                    .tint(.white)
+            } else {
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.white.opacity(0.8))
+            }
+        }
+        .padding(16)
+        .background(
+            LinearGradient(colors: [Theme.purple, Theme.lavender],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Theme.cornerRadius))
+    }
+    
+    // One round category button. Purple when selected, dark when not.
+    func categoryChip(_ option: String) -> some View {
+        let isSelected = category == option
+        
+        return Button {
+            category = option
+        } label: {
+            Label(option, systemImage: categoryIcon(option))
+                .font(.subheadline.bold())
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .foregroundStyle(isSelected ? .white : Theme.textSecondary)
+                .background(isSelected ? Theme.purple : Theme.background)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)   // so each chip is its own button inside the form
+    }
+    
+    // A small icon for each category
+    func categoryIcon(_ option: String) -> String {
+        switch option {
+        case "Streaming": return "play.tv"
+        case "Music": return "music.note"
+        case "AI": return "sparkles"
+        case "School": return "book"
+        case "Gym": return "dumbbell"
+        default: return "square.grid.2x2"
         }
     }
     

@@ -10,6 +10,7 @@ enum Theme {
     static let lavender = Color(hex: "D8C1FF")
     static let textSecondary = Color(hex: "A49AB5")
     static let warning = Color(hex: "FFB86B")
+    static let alert = Color(hex: "FF707F")      // red, for delete buttons
 
     // Sizes
     static let cornerRadius: CGFloat = 20
