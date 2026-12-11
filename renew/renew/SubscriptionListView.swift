@@ -4,6 +4,7 @@ import SwiftData
 struct SubscriptionListView: View {
     @Query(sort: \Subscription.nextPaymentDate) private var subscriptions: [Subscription]
     @State private var showAddForm = false
+    @State private var showSettings = false   // NEW: opens the Settings screen
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase   // tells us if the app is open or in the background
     
@@ -54,6 +55,14 @@ struct SubscriptionListView: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                 )
                 
+                // What will be charged in the next 7 days
+                if !subscriptions.isEmpty {
+                    Section {
+                        DueThisWeekCard(subscriptions: subscriptions)
+                    }
+                    .listRowBackground(Theme.card)
+                }
+                
                 
                 // The chart (only shown when you have subscriptions)
                 if !subscriptions.isEmpty {
@@ -95,16 +104,33 @@ struct SubscriptionListView: View {
             .background(Theme.background)       // use our dark color instead
             .navigationTitle("Renew")
             .toolbar {
-                Button {
-                    showAddForm = true
-                } label: {
-                    Image(systemName: "plus")
+                // Gear button on the left: opens Settings
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .tint(Theme.purple)
                 }
-                .tint(Theme.purple)
+                // Plus button on the right: adds a subscription
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showAddForm = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .tint(Theme.purple)
+                }
             }
             .sheet(isPresented: $showAddForm) {
                 NavigationStack {
                     AddSubscriptionView()
+                }
+            }
+            .sheet(isPresented: $showSettings) {
+                NavigationStack {
+                    SettingsView()
                 }
             }
         }
@@ -125,42 +151,42 @@ struct SubscriptionListView: View {
             }
         }
     }
-}
-
-struct SubscriptionRow: View {
-    let subscription: Subscription
     
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(subscription.name)
-                    .font(.headline)
-                Text("\(subscription.category) · \(dueText)")
-                    .font(.caption)
-                    .foregroundStyle(subscription.isFreeTrial ? Theme.warning : Theme.textSecondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(subscription.price, format: .currency(code: "USD"))
-                Text(subscription.cycle.rawValue)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+    struct SubscriptionRow: View {
+        let subscription: Subscription
+        
+        var body: some View {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(subscription.name)
+                        .font(.headline)
+                    Text("\(subscription.category) · \(dueText)")
+                        .font(.caption)
+                        .foregroundStyle(subscription.isFreeTrial ? Theme.warning : Theme.textSecondary)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(subscription.price, format: .currency(code: "USD"))
+                    Text(subscription.cycle.rawValue)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
-    }
-    
-    var dueText: String {
-        let label = subscription.isFreeTrial ? "Trial ends" : "Renews"
-        let days = subscription.daysUntilPayment
-        if days < 0 {
-            return "\(label) date has passed"
-        } else if days == 0 {
-            return "\(label) today"
-        } else if days == 1 {
-            return "\(label) tomorrow"
-        } else {
-            return "\(label) in \(days) days"
-
+        
+        var dueText: String {
+            let label = subscription.isFreeTrial ? "Trial ends" : "Renews"
+            let days = subscription.daysUntilPayment
+            if days < 0 {
+                return "\(label) date has passed"
+            } else if days == 0 {
+                return "\(label) today"
+            } else if days == 1 {
+                return "\(label) tomorrow"
+            } else {
+                return "\(label) in \(days) days"
+                
+            }
         }
     }
 }

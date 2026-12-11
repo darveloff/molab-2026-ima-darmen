@@ -18,6 +18,10 @@ struct AddSubscriptionView: View{
     @State private var isScanning = false                 // true while reading the picture
     @State private var scanMessage: String?               // the result message under the button
     
+    // For the duplicate warning
+    @Query private var existingSubscriptions: [Subscription]   // everything already saved
+    @State private var showDuplicateAlert = false
+    
     var body: some View {
         Form {
             // Screenshot scanning
@@ -79,6 +83,16 @@ struct AddSubscriptionView: View{
                 }
             }
         }
+        // Shown when you try to save a name you already have
+        .alert("You already have \(name)", isPresented: $showDuplicateAlert) {
+            Button("Add Anyway") {
+                save()
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Do you want to add it again?")
+        }
+        
         .navigationTitle("New Subscription")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -87,11 +101,33 @@ struct AddSubscriptionView: View{
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save", action: save)
+                Button("Save", action: saveTapped)
                     .disabled(name.isEmpty)
             }
         }
     }
+    
+    // Runs when you tap Save: warn first if this name already exists
+    private func saveTapped() {
+        if isDuplicate() {
+            showDuplicateAlert = true   // ask first
+        } else {
+            save()                      // no duplicate: save right away
+        }
+    }
+    
+    // True if a subscription with the same name is already saved.
+    // Capital letters and extra spaces are ignored, so "spotify " matches "Spotify".
+    private func isDuplicate() -> Bool {
+        let newName = name.trimmingCharacters(in: .whitespaces).lowercased()
+        for subscription in existingSubscriptions {
+            if subscription.name.trimmingCharacters(in: .whitespaces).lowercased() == newName {
+                return true
+            }
+        }
+        return false
+    }
+    
     
     private func save() {
         NotificationManager.requestPermission()   // NEW: asks once, the first time you save
