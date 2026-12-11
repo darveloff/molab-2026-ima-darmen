@@ -6,7 +6,12 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		9C5EF5B630CBB26A00D4B6A7 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 9C5EF5B530CBB26500D4B6A7 /* README.md */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
+		9C5EF5B530CBB26500D4B6A7 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		9CA9AFFB30AFD90D00F9E8A0 /* renew.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = renew.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -30,6 +35,7 @@
 		9CA9AFF230AFD90D00F9E8A0 = {
 			isa = PBXGroup;
 			children = (
+				9C5EF5B530CBB26500D4B6A7 /* README.md */,
 				9CA9AFFD30AFD90D00F9E8A0 /* renew */,
 				9CA9AFFC30AFD90D00F9E8A0 /* Products */,
 			);
@@ -102,6 +108,7 @@
 		9CA9AFF930AFD90D00F9E8A0 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				9C5EF5B630CBB26A00D4B6A7 /* README.md in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */

@@ -9,8 +9,12 @@ struct CategoryTotal: Identifiable {
 }
 
 // A donut chart that shows monthly spending per category.
+// Tap a slice (or a category below the chart) to highlight it and see its percentage.
 struct SpendingChartView: View {
     let subscriptions: [Subscription]
+    
+    @State private var selectedAmount: Double?     // where your finger is on the donut (set by Charts)
+    @State private var selectedCategory: String?   // the highlighted category, or nil for none
     
     // Adds up the monthly price of every subscription, grouped by category.
     // Example result: Music $21.98, AI $20.00, Streaming $15.49
@@ -32,35 +36,142 @@ struct SpendingChartView: View {
         return result.sorted { $0.amount > $1.amount }
     }
     
+    // All categories added together (the whole donut)
+    var total: Double {
+        var sum = 0.0
+        for item in categoryTotals {
+            sum += item.amount
+        }
+        return sum
+    }
+    
+    // The highlighted category's data, or nil if nothing is selected
+    var selectedItem: CategoryTotal? {
+        for item in categoryTotals {
+            if item.category == selectedCategory {
+                return item
+            }
+        }
+        return nil
+    }
+    
+    // Each category gets the next color from Theme.chartColors, in order.
+    // The chart and the list below use this same function, so their colors always match.
+    func color(for category: String) -> Color {
+        var index = 0
+        for item in categoryTotals {
+            if item.category == category {
+                break
+            }
+            index += 1
+        }
+        return Theme.chartColors[index % Theme.chartColors.count]
+    }
+    
+    // Charts tells us a number between 0 and the total, like a position around the circle.
+    // We walk around the slices, adding them up, until we pass that number.
+    // Example: slices 20, 15, 10. Tapping at 27 means the second slice (20 < 27 <= 35).
+    func category(atAmount amount: Double) -> String? {
+        var runningTotal = 0.0
+        for item in categoryTotals {
+            runningTotal += item.amount
+            if amount <= runningTotal {
+                return item.category
+            }
+        }
+        return nil
+    }
+    
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Monthly spending by category")
                 .font(.headline)
             
-            // The donut chart
-            Chart(categoryTotals) { item in
-                SectorMark(
-                    angle: .value("Amount", item.amount),   // bigger amount = bigger slice
-                    innerRadius: .ratio(0.6),               // hole in the middle makes it a donut
-                    angularInset: 2                         // small gap between slices
-                )
-                .cornerRadius(4)
-                .foregroundStyle(by: .value("Category", item.category))  // one color per category
-            }
-            .chartForegroundStyleScale(range: Theme.chartColors)  // use our colors
-            .frame(height: 200)
-            
-            // The amounts written out under the chart
-            ForEach(categoryTotals) { item in
-                HStack {
-                    Text(item.category)
-                    Spacer()
-                    Text(item.amount, format: .currency(code: "USD"))
-                        .foregroundStyle(Theme.textSecondary)
+            // The donut chart with text in the middle
+            ZStack {
+                Chart(categoryTotals) { item in
+                    let isSelected = selectedCategory == item.category
+                    
+                    SectorMark(
+                        angle: .value("Amount", item.amount),           // bigger amount = bigger slice
+                        innerRadius: .ratio(0.6),                       // hole in the middle makes it a donut
+                        outerRadius: .ratio(isSelected ? 1.0 : 0.92),   // the selected slice pops out a bit
+                        angularInset: 2                                 // small gap between slices
+                    )
+                    .cornerRadius(4)
+                    .foregroundStyle(color(for: item.category))
+                    // Fade the other slices when one is selected
+                    .opacity(selectedCategory == nil || isSelected ? 1 : 0.35)
                 }
-                .font(.subheadline)
+                .chartAngleSelection(value: $selectedAmount)   // lets you tap or drag on the donut
+                .frame(height: 220)
+                
+                centerLabel
+                    .allowsHitTesting(false)   // taps go through to the chart
             }
+            // When Charts reports a new tap position, work out which slice it is
+            .onChange(of: selectedAmount) { oldValue, newValue in
+                if let newValue {
+                    selectedCategory = category(atAmount: newValue)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: selectedCategory)
+            
+            // The categories under the chart. Tap one to select it, tap again to clear.
+            ForEach(categoryTotals) { item in
+                Button {
+                    if selectedCategory == item.category {
+                        selectedCategory = nil
+                    } else {
+                        selectedCategory = item.category
+                    }
+                } label: {
+                    HStack {
+                        Circle()
+                            .fill(color(for: item.category))
+                            .frame(width: 10, height: 10)
+                        Text(item.category)
+                        Spacer()
+                        Text(item.amount, format: .currency(code: "USD"))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    .font(.subheadline)
+                    .opacity(selectedCategory == nil || selectedCategory == item.category ? 1 : 0.4)
+                }
+                .buttonStyle(.plain)   // so each row is its own button inside the list
+            }
+            
+            Text("Tap a slice or a category to see its share")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
         }
         .padding(.vertical, 8)
+    }
+    
+    // The text in the middle of the donut
+    var centerLabel: some View {
+        VStack(spacing: 2) {
+            if let item = selectedItem, total > 0 {
+                // A slice is selected: show its name, percentage and amount
+                Text(item.category)
+                    .font(.subheadline)
+                Text(item.amount / total, format: .percent.precision(.fractionLength(0)))
+                    .font(.title.bold())
+                    .foregroundStyle(color(for: item.category))
+                Text("\(item.amount.formatted(.currency(code: "USD")))/mo")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            } else {
+                // Nothing selected: show the total
+                Text("Total")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                Text(total, format: .currency(code: "USD"))
+                    .font(.title3.bold())
+                Text("per month")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
     }
 }

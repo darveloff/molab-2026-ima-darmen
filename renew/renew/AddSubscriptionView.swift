@@ -7,7 +7,7 @@ struct AddSubscriptionView: View{
     @Environment(\.dismiss) private var dismiss
     
     @State private var name  = ""
-    @State private var price = 0.0
+    @State private var price: Double? = nil   // nil = nothing typed yet, so the field starts empty
     @State private var cycle = BillingCycle.monthly
     @State private var category = "Streaming"
     @State private var nextPaymentDate = Date()
@@ -50,6 +50,13 @@ struct AddSubscriptionView: View{
                 TextField("Name, e.g. Spotify", text: $name)
                 TextField("Price in $", value: $price, format: .number)
                     .keyboardType(.decimalPad)
+                
+                // Hint shown until a real price is typed
+                if (price ?? 0) <= 0 {
+                    Text("Enter a price to save")
+                        .font(.caption)
+                        .foregroundStyle(Theme.warning)
+                }
                 
                 // Pick how often you pay
                 Picker("Billing", selection: $cycle) {
@@ -102,7 +109,7 @@ struct AddSubscriptionView: View{
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save", action: saveTapped)
-                    .disabled(name.isEmpty)
+                    .disabled(name.isEmpty || (price ?? 0) <= 0)   // need a name AND a price above 0
             }
         }
     }
@@ -131,7 +138,7 @@ struct AddSubscriptionView: View{
     
     private func save() {
         NotificationManager.requestPermission()   // NEW: asks once, the first time you save
-        let newSubscription = Subscription(name: name, price: price, cycle: cycle, category: category, nextPaymentDate: nextPaymentDate, isFreeTrial: isFreeTrial)
+        let newSubscription = Subscription(name: name, price: price ?? 0, cycle: cycle, category: category, nextPaymentDate: nextPaymentDate, isFreeTrial: isFreeTrial)
         newSubscription.moveDateForwardIfPassed()   // NEW: if you picked a past date, jump to the next renewal
         context.insert(newSubscription)
         dismiss()
